@@ -9,9 +9,18 @@ app = Flask(__name__)
 # Initialize RAG pipeline
 chunks = load_documents()
 
+if not chunks:
+    raise RuntimeError("No valid documentation chunks found.")
+
 embedding_array = create_embeddings(chunks)
 
+if embedding_array is None:
+    raise RuntimeError("Failed to generate document embeddings.")
+
 index = create_faiss_index(embedding_array)
+
+if index is None:
+    raise RuntimeError("Failed to create FAISS index.")
 
 
 @app.route("/")
@@ -36,19 +45,30 @@ def ask_question():
         return jsonify({
             "error": "Question cannot be empty."
         }), 400
-
-    try:    
+    try:
         # Retrieve relevant document chunks
         relevant_chunks = retrieve_chunks(user_query, index, chunks)
-        
+
+        # Check whether retrieval failed
+        if relevant_chunks is None:
+            return jsonify({
+                "error": "Failed to retrieve relevant documentation."
+            }), 500
+
         # Generate answer using LLM
         answer = generate_answer(user_query, relevant_chunks)
+
+        # Check whether answer generation failed
+        if answer is None:
+            return jsonify({
+                "error": "Failed to generate an answer."
+            }), 500
 
     except Exception as e:
         print("RAG Error:", e)
 
         return jsonify({
-           "error": "An error occurred while processing your question."
+            "error": "An error occurred while processing your question."
         }), 500
 
     # Extract source references

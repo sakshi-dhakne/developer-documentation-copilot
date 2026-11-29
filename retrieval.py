@@ -7,9 +7,17 @@ import numpy as np
 from relevance_checker import check_relevance
 import glob
 
+
 # Load API key from .env
 load_dotenv()
+
 api_key = os.getenv("OPENAI_API_KEY")
+
+if not api_key:
+    raise ValueError(
+        "OPENAI_API_KEY was not found. Check your .env file."
+    )
+
 client = OpenAI(api_key=api_key)
 
 
@@ -44,6 +52,10 @@ def load_documents():
 
 # Generate an embedding for each chunk
 def create_embeddings(chunks):
+    if not chunks:
+        print("No document chunks available for embedding.")
+        return None
+
     try:
         response = client.embeddings.create(
             model="text-embedding-3-small",
@@ -63,6 +75,11 @@ def create_embeddings(chunks):
 
 # Create FAISS index
 def create_faiss_index(embedding_array):
+
+    if embedding_array is None or embedding_array.size == 0:
+        print("Cannot create FAISS index: No valid embeddings available.")
+        return None
+
     dimensions = embedding_array.shape[1]
 
     index = faiss.IndexFlatL2(dimensions)
